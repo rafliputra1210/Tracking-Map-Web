@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Uji Coba GPS Real-Time</title>
+    <!-- Memanggil library Socket.io Client -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .box { border: 2px solid #ccc; padding: 15px; margin-bottom: 20px; border-radius: 8px;}
+        #log { background: #222; color: #0f0; padding: 10px; height: 150px; overflow-y: scroll; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h2>Simulasi Fleet Management System</h2>
+
+    <div class="box">
+        <h3>1. Layar Admin (Control Room)</h3>
+        <button onclick="jadiAdmin()">Buka Layar Pantau</button>
+        <p>Log Peta Dummy:</p>
+        <div id="log">Menunggu data masuk...</div>
+    </div>
+
+    <div class="box">
+        <h3>2. Layar HP Supir</h3>
+        <button onclick="kirimLokasiPalsu()">Kirim Koordinat GPS</button>
+    </div>
+
+    <script>
+        // Konek ke server Node.js kita
+        const socket = io('http://localhost:3000');
+
+        // Fungsi Admin
+        function jadiAdmin() {
+            socket.emit('join_control_room');
+            document.getElementById('log').innerHTML += "<br>> Anda sekarang memantau Control Room...";
+        }
+
+        // Server mengirim data koordinat ke Admin
+        socket.on('update_location', (data) => {
+            const pesan = `<br>> 🚌 [${data.bus_id}] bergerak ke Lat: ${data.lat}, Lng: ${data.lng} (Kecepatan: ${data.speed} km/j)`;
+            const logDiv = document.getElementById('log');
+            logDiv.innerHTML += pesan;
+            logDiv.scrollTop = logDiv.scrollHeight; // Auto scroll ke bawah
+        });
+
+        // Fungsi Supir mengirim data
+        function kirimLokasiPalsu() {
+            // Membuat koordinat acak di sekitar Jawa Timur
+            const randomLat = -7.4 + (Math.random() * 0.1);
+            const randomLng = 112.4 + (Math.random() * 0.1);
+            
+            const dataLokasi = {
+                bus_id: "BUS-JATIM-01",
+                lat: randomLat.toFixed(5),
+                lng: randomLng.toFixed(5),
+                speed: Math.floor(Math.random() * 80)
+            };
+            
+            socket.emit('send_location', dataLokasi);
+        }
+    </script>
+</body>
+</html>

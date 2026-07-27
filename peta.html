@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Control Room - Fleet Management</title>
+    <!-- Memanggil CSS Leaflet (Untuk tampilan peta) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Memanggil JS Leaflet (Untuk logika peta) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Memanggil JS Socket.io Client -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        /* Peta akan memenuhi seluruh layar */
+        #map { width: 100vw; height: 100vh; }
+        /* Kotak informasi di pojok kanan atas */
+        #info-box {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 1000; /* Agar selalu di atas peta */
+            width: 250px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Area Peta -->
+    <div id="map"></div>
+
+    <!-- Panel Informasi Samping -->
+    <div id="info-box">
+        <h3>Control Room 🚌</h3>
+        <p>Status: <span id="status" style="color:red">Terputus</span></p>
+        <hr>
+        <p>Terakhir Update:</p>
+        <div id="last-update" style="font-size: 14px; font-weight: bold; color: blue;">Menunggu bus...</div>
+    </div>
+
+    <script>
+        // 1. INISIALISASI PETA
+        // Mengatur titik tengah awal peta ke area Jawa Timur dan level zoom 10
+        const map = L.map('map').setView([-7.4, 112.4], 10);
+
+        // Menggunakan sumber peta gratis dari OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Tempat menyimpan semua marker bus (berdasarkan bus_id)
+        const busMarkers = {}; 
+
+        // 2. KONEKSI SOCKET.IO
+        const socket = io('http://localhost:3000');
+
+        socket.on('connect', () => {
+            document.getElementById('status').innerText = 'Terhubung ke Server';
+            document.getElementById('status').style.color = 'green';
+            // Langsung masuk ke Control Room setelah terhubung
+            socket.emit('join_control_room');
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('status').innerText = 'Koneksi Terputus';
+            document.getElementById('status').style.color = 'red';
+        });
+
+        // 3. MENERIMA DATA LOKASI REAL-TIME
+        socket.on('update_location', (data) => {
+            const lat = parseFloat(data.lat);
+            const lng = parseFloat(data.lng);
+            const busId = data.bus_id;
+
+            // Jika marker bus ini belum ada di peta, buat baru
+            if (!busMarkers[busId]) {
+                const marker = L.marker([lat, lng]).addTo(map);
+                
+                // Tambahkan popup saat ikon diklik
+                marker.bindPopup(`<b>${busId}</b><br>Kecepatan: ${data.speed} km/j`);
+                
+                // Simpan marker ke memori lokal browser
+                busMarkers[busId] = marker;
+            } 
+            // Jika marker sudah ada, cukup geser posisinya
+            else {
+                const existingMarker = busMarkers[busId];
+                existingMarker.setLatLng([lat, lng]); // Geser posisi
+                existingMarker.getPopup().setContent(`<b>${busId}</b><br>Kecepatan: ${data.speed} km/j`); // Update tulisan kecepatan
+            }
+
+            // Update teks di kotak informasi
+            document.getElementById('last-update').innerHTML = 
+                `${busId} bergerak...<br>Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+        });
+    </script>
+</body>
+</html>
